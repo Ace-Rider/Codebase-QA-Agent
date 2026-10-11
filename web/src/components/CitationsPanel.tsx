@@ -4,13 +4,15 @@ import type { Citation } from "../types/chat";
 
 type CitationsPanelProps = {
     citations: Citation[];
-    isStreaming: boolean;
     selectedFilePath: string | null;
     onSelectFilePath: (filePath: string) => void;
     /** 脚注锚点 id 前缀（一般传 turn.id），供正文 [n] 引用滚动定位 */
     footnoteBaseId?: string;
     /** 正文中刚被点击的脚注编号（从 1 开始），对应条目短暂高亮 */
     flashFootnote?: number | null;
+    /** 折叠状态由 TurnBlock 控制：正文脚注点击会强制展开，收起状态跳转定位才成立 */
+    expanded: boolean;
+    onToggle: () => void;
 };
 
 const MAX_PREVIEW_LINES = 400;
@@ -86,11 +88,12 @@ function CodePreview({ filePath, citedLines }: { filePath: string; citedLines: n
 
 export function CitationsPanel({
     citations,
-    isStreaming,
     selectedFilePath,
     onSelectFilePath,
     footnoteBaseId,
     flashFootnote,
+    expanded,
+    onToggle,
 }: CitationsPanelProps) {
     const [expandedPath, setExpandedPath] = useState<string | null>(null);
 
@@ -109,21 +112,25 @@ export function CitationsPanel({
 
     const citationGroups = Object.entries(groupedCitations);
 
-    if (citationGroups.length === 0 && !isStreaming) {
+    if (citationGroups.length === 0) {
         return null;
     }
 
     return (
         <section className="turn-section">
-            <div className="turn-section-head turn-section-head-static">
+            <button
+                className="turn-section-head turn-section-head-sep"
+                type="button"
+                aria-expanded={expanded}
+                onClick={onToggle}
+            >
                 <span className="turn-section-title">依据出处</span>
                 <span className="turn-section-meta">{citations.length} 条</span>
-            </div>
+                <span className="turn-section-toggle">{expanded ? "收起" : "展开"}</span>
+            </button>
 
-            <div className="turn-section-body">
-                {citationGroups.length === 0 ? (
-                    <div className="empty-state">{isStreaming ? "正在等待引用信息..." : "还没有可展示的证据。"}</div>
-                ) : (
+            {expanded ? (
+                <div className="turn-section-body">
                     <div className="evidence-list">
                         {citationGroups.map(([filePath, items], groupIndex) => {
                             const isSelected = selectedFilePath === filePath;
@@ -199,8 +206,8 @@ export function CitationsPanel({
                             );
                         })}
                     </div>
-                )}
-            </div>
+                </div>
+            ) : null}
         </section>
     );
 }

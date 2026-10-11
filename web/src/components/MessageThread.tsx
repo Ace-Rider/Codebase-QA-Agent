@@ -21,6 +21,22 @@ function formatTokenCount(value: number) {
     return value >= 1000 ? `${(value / 1000).toFixed(1)}k` : String(value);
 }
 
+/** 轮次时间戳：今天只显示时分，更早的日期带月日。长会话回翻时定位"这轮是什么时候问的"。 */
+function formatTurnTime(iso?: string): string | null {
+    if (!iso) return null;
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return null;
+
+    const now = new Date();
+    const hhmm = `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+    const sameDay =
+        date.getFullYear() === now.getFullYear() &&
+        date.getMonth() === now.getMonth() &&
+        date.getDate() === now.getDate();
+
+    return sameDay ? hhmm : `${date.getMonth() + 1}月${date.getDate()}日 ${hhmm}`;
+}
+
 function UsageBadge({ usage }: { usage: { prompt_tokens: number; completion_tokens: number } }) {
     return (
         <span className="assistant-usage">
@@ -68,6 +84,8 @@ function TurnBlock({
     // 被点击的脚注编号：滚动到对应出处条目并短暂高亮
     const [flashFootnote, setFlashFootnote] = useState<number | null>(null);
     const flashTimerRef = useRef<number | null>(null);
+    // 依据出处默认收起；正文脚注点击时强制展开（收起状态下锚点不在 DOM 里，无法跳转）
+    const [citationsOpen, setCitationsOpen] = useState(false);
 
     useEffect(() => {
         return () => {
@@ -78,11 +96,8 @@ function TurnBlock({
     }, []);
 
     function handleCitationRef(index: number) {
-        document.getElementById(`${turn.id}-fn-${index}`)?.scrollIntoView({
-            behavior: "smooth",
-            block: "center",
-        });
-
+        // 展开与高亮在同一次提交里生效，滚动定位交给下面的 effect
+        setCitationsOpen(true);
         setFlashFootnote(index);
 
         if (flashTimerRef.current !== null) {
@@ -95,6 +110,20 @@ function TurnBlock({
         }, FOOTNOTE_FLASH_MS);
     }
 
+    // 滚动定位放在 effect 里：等「展开 + 高亮」同帧渲染完成后，DOM 中才有目标条目
+    useEffect(() => {
+        if (flashFootnote === null) {
+            return;
+        }
+
+        document.getElementById(`${turn.id}-fn-${flashFootnote}`)?.scrollIntoView({
+            behavior: "smooth",
+            block: "center",
+        });
+    }, [flashFootnote, citationsOpen, turn.id]);
+
+    const timeText = formatTurnTime(turn.createdAt);
+
     return (
         <article className="turn">
             <div className="turn-row-user">
@@ -103,7 +132,6 @@ function TurnBlock({
 
             <div className="bubble-assistant">
                 <div className="assistant-head">
-                    <span className="assistant-avatar">AI</span>
                     <span className="assistant-name">Agent</span>
                     {turn.isStreaming ? (
                         <span className="assistant-status">
@@ -118,6 +146,7 @@ function TurnBlock({
                         </span>
                     )}
                     {turn.token_usage && !turn.isStreaming ? <UsageBadge usage={turn.token_usage} /> : null}
+                    {timeText ? <span className="turn-time">{timeText}</span> : null}
                 </div>
 
                 <div className="assistant-content">
@@ -155,7 +184,8 @@ function TurnBlock({
 
                 <CitationsPanel
                     citations={turn.citations}
-                    isStreaming={Boolean(turn.isStreaming)}
+                    expanded={citationsOpen}
+                    onToggle={() => setCitationsOpen((value) => !value)}
                     selectedFilePath={selectedEvidencePath}
                     onSelectFilePath={onSelectEvidence}
                     footnoteBaseId={turn.id}

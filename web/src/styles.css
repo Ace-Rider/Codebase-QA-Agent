@@ -348,6 +348,15 @@ button {
   color: var(--muted);
 }
 
+/* 轮次时间戳：靠右、faint、mono，回翻长会话时定位时间，不打扰阅读 */
+.turn-time {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--faint);
+  white-space: nowrap;
+}
+
 .assistant-status .status-dot {
   display: inline-block;
   width: 6px;
@@ -1004,8 +1013,8 @@ button {
 
 /* ---------- 证据引用：论文脚注 ---------- */
 
-.turn-section-head-static {
-  cursor: default;
+/* 依据出处的折叠头：与上方执行轨迹之间保留一条分隔线 */
+.turn-section-head-sep {
   border-top: 1px solid var(--line);
   margin-top: 6px;
   padding-top: 16px;
