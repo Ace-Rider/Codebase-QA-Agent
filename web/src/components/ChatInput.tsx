@@ -80,7 +80,6 @@ export function ChatInput({ value, onChange, onSend, onStop, isLoading, status, 
 
             <div className="composer-foot">
                 <div className="composer-status">
-                    <span className="status-dot" />
                     <span className="composer-status-text">{status}</span>
                     <span className="composer-session-chip">{buildSessionHint(activeSession)}</span>
                 </div>
