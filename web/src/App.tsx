@@ -8,6 +8,8 @@ import type { ConversationHistoryItem } from "./types/chat";
 const AUTO_FOLLOW_BOTTOM_OFFSET = 140;
 // 未选中任何历史会话时，输入草稿挂在虚拟 key "__new__" 上
 const DRAFT_NEW_SESSION_KEY = "__new__";
+// 与 styles.css 的移动端断点保持一致（@media (max-width: 760px)）
+const MOBILE_MEDIA_QUERY = "(max-width: 760px)";
 
 export default function App() {
     const [message, setMessage] = useState("");
@@ -198,7 +200,7 @@ export default function App() {
         await restoreHistory(item);
         window.requestAnimationFrame(scrollToThreadBottom);
 
-        if (window.innerWidth <= 980) {
+        if (window.matchMedia(MOBILE_MEDIA_QUERY).matches) {
             setHistoryOpen(false);
         }
     }
