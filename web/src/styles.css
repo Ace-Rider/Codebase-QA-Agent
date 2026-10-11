@@ -15,16 +15,17 @@
   --lamp-line: rgba(245, 185, 68, 0.35);
   --ink: #e9e4d8; /* 暖白文字，像灯光下的纸 */
   --muted: #9ba0ae;
-  --faint: #6b7080;
+  --faint: #828696; /* 提到 AA：夜色底 ~5.0:1，night-2 上 ~4.6:1 */
   --line: #2a2e3a; /* 夜里的分隔线 */
   --line-strong: #3a3f4d;
   --code-bg: #101218;
   --ok: #7fbf9e;
   --err: #e0705f;
-  --serif: "Fraunces", "Songti SC", "SimSun", serif;
+  --serif: "Fraunces", "Noto Serif SC", "Songti SC", "SimSun", serif; /* Fraunces 管拉丁，Noto Serif SC 管中文，避免 Windows 回退宋体伪加粗 */
   --sans: "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
   --mono: "Fira Code", "Cascadia Code", Consolas, monospace;
-  --read-col: 720px; /* 阅读栏宽 */
+  --read-col: 800px; /* 阅读栏宽（正文） */
+  --evidence-col: 940px; /* 证据阶层宽（执行轨迹 / 依据出处，允许比正文更宽） */
 }
 
 * {
@@ -304,12 +305,16 @@ button {
 }
 
 .bubble-user {
-  max-width: 76%;
+  max-width: 85%;
   background: var(--night-2);
   border: 1px solid var(--line);
+  border-radius: 3px;
   padding: 16px 22px;
   font-family: var(--serif);
-  font-size: 16.5px;
+  /* 草稿感：字号只比正文高半档、颜色淡一档（介于 --ink 与 --muted 之间的暖灰，
+     保持灯下纸的暖调）——便签是随手写的，回答才是灯下读的成文 */
+  font-size: 15.5px;
+  color: #c9c4b6;
   line-height: 1.8;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -319,6 +324,8 @@ button {
 
 .bubble-assistant {
   display: grid;
+  /* 列宽上限锁死在容器宽度内：默认的 auto 轨道会被超长代码行的 max-content 撑大 */
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
 }
 
@@ -327,10 +334,6 @@ button {
   align-items: baseline;
   gap: 12px;
   flex-wrap: wrap;
-}
-
-.assistant-avatar {
-  display: none; /* 灯就是 Avatar，不再需要徽章 */
 }
 
 .assistant-name {
@@ -371,6 +374,9 @@ button {
 }
 
 .assistant-content {
+  /* 关键的兜底：grid 项目的 min-width 默认 auto = 内容最小宽度，
+     不置 0 的话任何不可断行的宽内容（超长代码行、宽表格、长路径）都能撑破整列 */
+  min-width: 0;
   min-height: 24px;
 }
 
@@ -435,7 +441,16 @@ button {
 }
 
 .answer-markdown > * {
-  max-width: 42em;
+  max-width: 50em; /* 段落行宽上限（15px 字号下约 750px），代码块另由下方规则放宽 */
+}
+
+/* 代码块允许用满阅读栏（比正文段落宽一档），但仍给一个「确定长度」的上限：
+   .bubble-assistant 是 grid，grid 项目的自动最小尺寸取决于内容最小宽度，
+   而 pre 里一行超长代码的最小宽度就是整行不可断行长度 —— 一旦这里写成 max-width:none，
+   整列会被那一行代码撑破 .thread，进而在 .thread-scroll 上引发横向滚动条。 */
+.answer-markdown > .code-block,
+.answer-markdown > pre {
+  max-width: 56em;
 }
 
 .answer-markdown p {
@@ -620,8 +635,15 @@ button {
 
 /* ---------- 折叠区通用（执行轨迹 / 证据引用） ---------- */
 
+/* 证据阶层：执行轨迹 / 依据出处放宽到 --evidence-col，正文维持 --read-col。
+   负边距吃掉两侧留白形成宽度阶层；min/max 钳制保证：
+   视口窄时逐级收窄、永远保留 16px 边距、窄于正文栏时退化为零（移动端不缩进）。 */
 .turn-section {
   margin-top: 4px;
+  margin-inline: max(
+    min(calc(var(--read-col) / 2 + 16px - 50vw), 0px),
+    calc((var(--read-col) - var(--evidence-col)) / 2)
+  );
 }
 
 .turn-section-head {
@@ -1263,10 +1285,6 @@ button {
   align-items: center;
   gap: 8px;
   min-width: 0;
-}
-
-.composer-status .status-dot {
-  display: none;
 }
 
 .composer-status-text {
