@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChatInput, EXAMPLE_SUGGESTIONS } from "./components/ChatInput";
 import { HistorySidebar } from "./components/HistorySidebar";
 import { MessageThread } from "./components/MessageThread";
@@ -115,34 +115,37 @@ export default function App() {
         }
     }, [allCitations, selectedEvidencePath]);
 
+    // 内容变化时同步跟随到底部：useLayoutEffect 在浏览器绘制前执行，
+    // 避免出现「先绘制长出来的内容、下一帧再滚动」的抖动（工具步骤快速追加时尤其明显）
+    useLayoutEffect(() => {
+        const element = scrollRef.current;
+
+        if (!element || !shouldAutoFollowRef.current) {
+            return;
+        }
+
+        element.scrollTop = element.scrollHeight;
+    }, [turns]);
+
+    // 视口/布局尺寸变化（非内容变化）时异步跟随一次
     useEffect(() => {
         const element = scrollRef.current;
 
-        if (!element || !isLoading) {
+        if (!element || typeof ResizeObserver === "undefined") {
             return;
         }
 
         let frameId = 0;
 
-        const followIfNeeded = () => {
+        const resizeObserver = new ResizeObserver(() => {
             if (!shouldAutoFollowRef.current) {
                 return;
             }
 
             cancelAnimationFrame(frameId);
-            frameId = window.requestAnimationFrame(scrollToThreadBottom);
-        };
-
-        followIfNeeded();
-
-        if (typeof ResizeObserver === "undefined") {
-            return () => {
-                cancelAnimationFrame(frameId);
-            };
-        }
-
-        const resizeObserver = new ResizeObserver(() => {
-            followIfNeeded();
+            frameId = window.requestAnimationFrame(() => {
+                element.scrollTop = element.scrollHeight;
+            });
         });
 
         resizeObserver.observe(element);
@@ -151,7 +154,7 @@ export default function App() {
             cancelAnimationFrame(frameId);
             resizeObserver.disconnect();
         };
-    }, [isLoading, turns]);
+    }, []);
 
     function currentDraftKey() {
         return activeHistoryId ?? DRAFT_NEW_SESSION_KEY;

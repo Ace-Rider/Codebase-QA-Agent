@@ -210,6 +210,8 @@ button {
   flex: 1;
   overflow-y: auto;
   min-height: 0;
+  /* 关闭浏览器原生滚动锚定，避免与程序化的“跟随到底部”互相拉扯 */
+  overflow-anchor: none;
 }
 
 .thread,
