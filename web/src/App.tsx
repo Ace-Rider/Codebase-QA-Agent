@@ -280,13 +280,13 @@ export default function App() {
                     status={status}
                     activeSession={activeSession}
                 />
+                {/* 挂在 composer 内，按钮贴着输入区上缘，随输入区高度自适应（见 .jump-latest-btn） */}
+                {!isNearBottom ? (
+                    <button className="jump-latest-btn" type="button" onClick={scrollToThreadBottom}>
+                        回到最新 ↓
+                    </button>
+                ) : null}
             </footer>
-
-            {!isNearBottom ? (
-                <button className="jump-latest-btn" type="button" onClick={scrollToThreadBottom}>
-                    回到最新 ↓
-                </button>
-            ) : null}
 
             <HistorySidebar
                 items={historyItems}

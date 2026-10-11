@@ -1248,6 +1248,8 @@ button {
 
 .composer-bar {
   flex-shrink: 0;
+  /* 回到最新按钮的定位锚：按钮贴着输入区上缘，随输入区长高自适应 */
+  position: relative;
   border-top: 1px solid var(--line);
   background: var(--night-2);
   padding: 18px 24px;
@@ -1360,10 +1362,11 @@ button {
 /* ---------- 回到最新 ---------- */
 
 .jump-latest-btn {
-  position: fixed;
+  position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  bottom: 132px;
+  /* 贴在输入区上缘 12px 处，锚点是 .composer-bar，不再硬编码像素 */
+  bottom: calc(100% + 12px);
   padding: 8px 18px;
   background: var(--night-2);
   border: 1px solid var(--line-strong);
@@ -1835,7 +1838,4 @@ button {
     display: none;
   }
 
-  .jump-latest-btn {
-    bottom: 118px;
-  }
 }
