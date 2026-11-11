@@ -10,15 +10,15 @@
 
 ## 界面预览
 
-深色「夜读」主题：台灯即 Agent 状态（空闲微光 / 工作呼吸 / 出错变红），回答内的脚注标记可点击跳转到对应出处。
+深色「霁青」主题：雨后夜空的雾蓝基调，状态灯即 Agent 状态（空闲微光 / 工作呼吸 / 出错变红），回答内的脚注标记可点击跳转到对应出处。
 
 | 回答与出处                                         | 执行轨迹                                        |
 | -------------------------------------------------- | ----------------------------------------------- |
-| ![回答与出处](docs/screenshots/preview-thread.png) | ![执行轨迹](docs/screenshots/preview-steps.png) |
+| ![回答与出处](docs/screenshots/preview-thread.jpg) | ![执行轨迹](docs/screenshots/preview-steps.jpg) |
 
 | 历史会话                                          | 移动端                                         |
 | ------------------------------------------------- | ---------------------------------------------- |
-| ![历史会话](docs/screenshots/preview-history.png) | ![移动端](docs/screenshots/preview-mobile.png) |
+| ![历史会话](docs/screenshots/preview-history.jpg) | ![移动端](docs/screenshots/preview-mobile.png) |
 
 ## 项目特点
 
@@ -55,7 +55,7 @@ Agent 会根据用户问题决定是否需要先调用工具。当模型返回 `
 
 ### 前端
 
-- `React + TypeScript` 构建交互界面（深色「夜读」设计系统）
+- `React + TypeScript` 构建交互界面（深色「霁青」设计系统，Inter + Noto Sans SC 无衬线）
 - `Vite` 作为前端开发与构建工具
 - `react-markdown + remark-gfm + rehype-highlight` 渲染 Markdown 答案（懒加载 + 按需语言注册，主包体积 -59%）
 - 流式渲染采用 rAF 批量合并提交，避免每个 delta 触发重渲染
@@ -64,7 +64,7 @@ Agent 会根据用户问题决定是否需要先调用工具。当模型返回 `
 
 ```txt
 ┌────────────────────────── 浏览器 ──────────────────────────┐
-│  React（夜读 UI）                                          │
+│  React（霁青 UI）                                           │
 │  useChatStream ── SSE 消费 ── rAF 批量提交流式渲染          │
 │  MessageThread / StepsPanel / CitationsPanel / History     │
 └───────────────┬───────────────────────────▲───────────────┘
@@ -167,7 +167,7 @@ type ChatResponse = {
 
 ## 前端展示内容
 
-前端为对话式线程布局（深色「夜读」主题），主要包含：
+前端为对话式线程布局（深色「霁青」主题），主要包含：
 
 - 顶栏：台灯状态指示器（空闲微光 / 工作中呼吸 / 出错变红）
 - 消息线程：每轮包含提问气泡、流式渲染的回答、可折叠的执行轨迹（按 Agent 轮次分组）与「依据出处」脚注区

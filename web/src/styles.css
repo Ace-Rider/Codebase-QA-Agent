@@ -1,28 +1,30 @@
 /* ============================================================
-   「夜读」设计系统 — 台灯下读代码
-   深靛夜色 + 一盏琥珀灯；衬线字承担温度；
-   回答不装卡片，直接落在夜色上，靠留白与灯线分层；
+   「霁青」设计系统 — 雨后夜空下读代码
+   霁青夜色 + 一点雾蓝天光；全面无衬线，靠留白与灯线分层；
+   回答不装卡片，直接落在夜色上；
    证据引用是论文脚注，执行轨迹是一串灯点。
    ============================================================ */
 
 :root {
   color-scheme: dark;
-  --night: #14161c; /* 夜色底 */
-  --night-2: #1b1e26; /* 微亮的夜（提问气泡 / 输入区 / 抽屉） */
-  --night-3: #22262f; /* 再亮一级（hover 态） */
-  --lamp: #f5b944; /* 琥珀台灯 */
-  --lamp-dim: rgba(245, 185, 68, 0.12);
-  --lamp-line: rgba(245, 185, 68, 0.35);
-  --ink: #e9e4d8; /* 暖白文字，像灯光下的纸 */
-  --muted: #9ba0ae;
-  --faint: #828696; /* 提到 AA：夜色底 ~5.0:1，night-2 上 ~4.6:1 */
-  --line: #2a2e3a; /* 夜里的分隔线 */
-  --line-strong: #3a3f4d;
-  --code-bg: #101218;
-  --ok: #7fbf9e;
+  --night: #1a1c24; /* 霁青底：夜空蒙一层雾 */
+  --night-2: #20222c; /* 微亮一级（提问气泡 / 输入区 / 抽屉） */
+  --night-3: #282b37; /* 再亮一级（hover 态） */
+  --lamp: #a8b5ec; /* 雾蓝：雨后夜空透出的一点天光 */
+  --lamp-dim: rgba(168, 181, 236, 0.1);
+  --lamp-line: rgba(168, 181, 236, 0.35);
+  --ink: #e8eaf0; /* 星光白 */
+  --muted: #a2a8ba;
+  --faint: #838a9e; /* 冷调微调，对比度与旧值等价：夜色底 ~5.0:1，night-2 上 ~4.6:1 */
+  --line: #2b2e3b; /* 夜里的分隔线 */
+  --line-strong: #3d4152;
+  --code-bg: #14161e;
+  --ok: #8fbfae;
   --err: #e0705f;
-  --serif: "Fraunces", "Noto Serif SC", "Songti SC", "SimSun", serif; /* Fraunces 管拉丁，Noto Serif SC 管中文，避免 Windows 回退宋体伪加粗 */
-  --sans: "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  /* 霁青改稿：全站无衬线（Inter 管拉丁，Noto Sans SC 管中文）。
+     --serif 变量名保留，避免改动十余处引用；值与 --sans 同源。 */
+  --serif: "Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --sans: "Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
   --mono: "Fira Code", "Cascadia Code", Consolas, monospace;
   --read-col: 800px; /* 阅读栏宽（正文） */
   --evidence-col: 940px; /* 证据阶层宽（执行轨迹 / 依据出处，允许比正文更宽） */
@@ -44,7 +46,10 @@ body {
   font-size: 15px;
   line-height: 1.8;
   color: var(--ink);
-  background: var(--night);
+  /* 霁青光晕：页顶一抹雨后夜空透出的天光 */
+  background:
+    radial-gradient(58rem 26rem at 50% -14rem, rgba(168, 181, 236, 0.06), transparent 70%),
+    var(--night);
   overflow: hidden;
 }
 
@@ -116,7 +121,7 @@ button {
   height: 9px;
   border-radius: 50%;
   background: var(--lamp);
-  box-shadow: 0 0 14px 2px rgba(245, 185, 68, 0.55);
+  box-shadow: 0 0 14px 2px rgba(168, 181, 236, 0.5);
   flex-shrink: 0;
 }
 
@@ -139,10 +144,10 @@ button {
 @keyframes lamp-breathe {
   0%,
   100% {
-    box-shadow: 0 0 18px 4px rgba(245, 185, 68, 0.55);
+    box-shadow: 0 0 18px 4px rgba(168, 181, 236, 0.5);
   }
   50% {
-    box-shadow: 0 0 6px 1px rgba(245, 185, 68, 0.25);
+    box-shadow: 0 0 6px 1px rgba(168, 181, 236, 0.22);
   }
 }
 
@@ -311,10 +316,10 @@ button {
   border-radius: 3px;
   padding: 16px 22px;
   font-family: var(--serif);
-  /* 草稿感：字号只比正文高半档、颜色淡一档（介于 --ink 与 --muted 之间的暖灰，
-     保持灯下纸的暖调）——便签是随手写的，回答才是灯下读的成文 */
+  /* 草稿感：字号只比正文高半档、颜色淡一档（介于 --ink 与 --muted 之间的雾灰，
+     保持夜空的冷调）——便签是随手写的，回答才是灯下读的成文 */
   font-size: 15.5px;
-  color: #c9c4b6;
+  color: #c6cbd9;
   line-height: 1.8;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -561,7 +566,7 @@ button {
   border: 1px solid var(--line);
   padding: 1px 6px;
   border-radius: 3px;
-  color: #d8c9a8;
+  color: #aeb6dd;
   overflow-wrap: anywhere;
 }
 
@@ -809,7 +814,7 @@ button {
   height: 6px;
   border-radius: 50%;
   background: var(--lamp);
-  box-shadow: 0 0 7px rgba(245, 185, 68, 0.45);
+  box-shadow: 0 0 7px rgba(168, 181, 236, 0.45);
   z-index: 2;
   opacity: 0;
   transition: opacity 300ms ease;
@@ -839,7 +844,7 @@ button {
 }
 
 .trace-card:hover {
-  background: rgba(245, 185, 68, 0.05);
+  background: rgba(168, 181, 236, 0.05);
 }
 
 .trace-card-highlighted {
@@ -1037,7 +1042,7 @@ button {
 }
 
 .evidence-card:hover {
-  background: rgba(245, 185, 68, 0.04);
+  background: rgba(168, 181, 236, 0.04);
 }
 
 .evidence-card-selected {
@@ -1057,7 +1062,7 @@ button {
     border-left-color: var(--lamp);
   }
   60% {
-    background: rgba(245, 185, 68, 0.05);
+    background: rgba(168, 181, 236, 0.05);
   }
   100% {
     background: transparent;
@@ -1337,7 +1342,7 @@ button {
 }
 
 .submit-btn:hover:not(:disabled) {
-  box-shadow: 0 0 20px rgba(245, 185, 68, 0.35);
+  box-shadow: 0 0 20px rgba(168, 181, 236, 0.3);
   transform: translateY(-1px);
 }
 
@@ -1758,7 +1763,7 @@ button {
   height: 7px;
   border-radius: 50%;
   background: var(--lamp);
-  box-shadow: 0 0 8px 1px rgba(212, 168, 83, 0.45);
+  box-shadow: 0 0 8px 1px rgba(168, 181, 236, 0.45);
   animation: lamp-breathe 1.6s ease-in-out infinite;
 }
 

@@ -219,7 +219,7 @@ export default function App() {
             <header className="top-bar">
                 <span className={["lamp", lampState].filter(Boolean).join(" ")} aria-hidden="true" />
                 <div className="top-brand">
-                    <span className="brand-name">夜读</span>
+                    <span className="brand-name">霁青</span>
                     <span className="brand-sub">
                         {workspace ? `正在读 · ${workspace.name}` : "Codebase Agent · 答案有出处"}
                     </span>
