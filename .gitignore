@@ -14,3 +14,7 @@ prisma/*.db-wal
 
 # OS / editor temp files
 Thumbs.db
+
+# 工具缓存目录
+.ua/
+.workbuddy/
