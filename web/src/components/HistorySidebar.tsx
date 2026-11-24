@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { fetchConversationDetail } from "../services/chat";
 import type { ConversationHistoryItem } from "../types/chat";
 import { downloadConversationMarkdown } from "../utils/exportMarkdown";
@@ -27,18 +28,6 @@ function formatHistoryTime(isoString: string) {
         hour: "2-digit",
         minute: "2-digit",
     }).format(date);
-}
-
-function buildHistoryMeta(item: ConversationHistoryItem) {
-    if (item.isPending) {
-        return "当前会话生成中";
-    }
-
-    if (item.error) {
-        return "本次请求出现错误";
-    }
-
-    return `${item.steps.length} 个步骤 · ${item.citations.length} 条证据`;
 }
 
 function buildHistoryPreview(item: ConversationHistoryItem) {
@@ -212,13 +201,15 @@ export function HistorySidebar({
                     </div>
                 ) : (
                     <div className="history-drawer-list">
+                        <AnimatePresence initial={false}>
                         {visibleItems.map((item) => {
                             const isActive = item.id === activeHistoryId;
                             const isRenaming = item.id === renamingId;
 
                             return (
-                                <div
+                                <motion.div
                                     key={item.id}
+                                    layout
                                     className={[
                                         "history-item",
                                         isActive ? "history-item-active" : "",
@@ -229,6 +220,7 @@ export function HistorySidebar({
                                     role="button"
                                     tabIndex={disabled ? -1 : 0}
                                     aria-disabled={disabled}
+                                    exit={{ opacity: 0, x: -28, transition: { duration: 0.22, ease: "easeOut" } }}
                                     onClick={() => {
                                         if (!disabled && !isRenaming) {
                                             onSelectHistory(item);
@@ -262,8 +254,6 @@ export function HistorySidebar({
                                     </div>
                                     <div className="history-item-preview">{buildHistoryPreview(item)}</div>
                                     <div className="history-item-footer">
-                                        <div className="history-item-meta">{buildHistoryMeta(item)}</div>
-
                                         <div className="history-item-ops">
                                             {isActive && !item.isPending ? (
                                                 <span className="history-item-badge">
@@ -287,7 +277,25 @@ export function HistorySidebar({
                                                     }
                                                 }}
                                             >
-                                                {exportingId === item.id ? "…" : "⤓"}
+                                                {exportingId === item.id ? (
+                                                    "…"
+                                                ) : (
+                                                    <svg
+                                                        width="14"
+                                                        height="14"
+                                                        viewBox="0 0 16 16"
+                                                        fill="none"
+                                                        stroke="currentColor"
+                                                        strokeWidth="1.5"
+                                                        strokeLinecap="round"
+                                                        strokeLinejoin="round"
+                                                        aria-hidden="true"
+                                                    >
+                                                        <path d="M8 2.5v7.5" />
+                                                        <path d="M5 7.2 8 10.2l3-3" />
+                                                        <path d="M3 11.5v1.5a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-1.5" />
+                                                    </svg>
+                                                )}
                                             </span>
                                             <span
                                                 className="history-op-btn"
@@ -306,7 +314,19 @@ export function HistorySidebar({
                                                     }
                                                 }}
                                             >
-                                                ✎
+                                                <svg
+                                                    width="14"
+                                                    height="14"
+                                                    viewBox="0 0 16 16"
+                                                    fill="none"
+                                                    stroke="currentColor"
+                                                    strokeWidth="1.5"
+                                                    strokeLinecap="round"
+                                                    strokeLinejoin="round"
+                                                    aria-hidden="true"
+                                                >
+                                                    <path d="M11.3 2.5a1.5 1.5 0 0 1 2.2 2.2L5.2 13l-2.7.5.5-2.7 8.3-8.3Z" />
+                                                </svg>
                                             </span>
                                             <span
                                                 className="history-op-btn history-op-danger"
@@ -325,13 +345,30 @@ export function HistorySidebar({
                                                     }
                                                 }}
                                             >
-                                                ✕
+                                                <svg
+                                                    width="14"
+                                                    height="14"
+                                                    viewBox="0 0 16 16"
+                                                    fill="none"
+                                                    stroke="currentColor"
+                                                    strokeWidth="1.5"
+                                                    strokeLinecap="round"
+                                                    strokeLinejoin="round"
+                                                    aria-hidden="true"
+                                                >
+                                                    <path d="M2.5 4.2h11" />
+                                                    <path d="M6 4.2V2.8a.8.8 0 0 1 .8-.8h2.4a.8.8 0 0 1 .8.8v1.4" />
+                                                    <path d="M4 4.2l.7 8.8a1.1 1.1 0 0 0 1.1 1h4.4a1.1 1.1 0 0 0 1.1-1l.7-8.8" />
+                                                    <path d="M6.7 7v4" />
+                                                    <path d="M9.3 7v4" />
+                                                </svg>
                                             </span>
                                         </div>
                                     </div>
-                                </div>
+                                </motion.div>
                             );
                         })}
+                        </AnimatePresence>
                     </div>
                 )}
             </aside>
