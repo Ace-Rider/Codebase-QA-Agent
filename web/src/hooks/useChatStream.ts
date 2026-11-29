@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import {
     deleteConversationRequest,
     fetchConversationDetail,
@@ -17,6 +18,23 @@ function createId() {
     return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
         ? crypto.randomUUID()
         : `id-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+/**
+ * 会话视图交换：优先走 View Transitions（旧画面淡出 + 新画面淡入的交叉过渡，
+ * 动画定义见 styles.css 的 ::view-transition-* 规则），不支持的浏览器直接切换。
+ * apply 内必须用 flushSync 同步提交状态，过渡快照才能拍到新内容。
+ */
+function swapSessionView(apply: () => void) {
+    const startViewTransition = (
+        document as Document & { startViewTransition?: (update: () => void) => unknown }
+    ).startViewTransition;
+
+    if (typeof startViewTransition === "function") {
+        startViewTransition.call(document, () => flushSync(apply));
+    } else {
+        apply();
+    }
 }
 
 function buildHistoryTitle(message: string) {
@@ -49,6 +67,15 @@ function createDraftHistoryItem(message: string): ConversationHistoryItem {
 function upsertHistoryItem(currentItems: ConversationHistoryItem[], nextItem: ConversationHistoryItem) {
     const mergedItems = [nextItem, ...currentItems.filter((item) => item.id !== nextItem.id)];
     return mergedItems.slice(0, MAX_HISTORY_ITEMS);
+}
+
+/**
+ * 原位更新会话项，不改变列表顺序。
+ * 仅查看历史会话（restoreHistory）使用：选中本身不算改动，不应置顶；
+ * 只有发送新消息 / 收尾落库（insertDraftHistory / settleTurn）才走 upsert 置顶。
+ */
+function updateHistoryItemInPlace(currentItems: ConversationHistoryItem[], nextItem: ConversationHistoryItem) {
+    return currentItems.map((item) => (item.id === nextItem.id ? nextItem : item));
 }
 
 /**
@@ -156,6 +183,10 @@ export function useChatStream() {
         setHistoryItems((currentItems) => upsertHistoryItem(currentItems, item));
     }
 
+    function updateLocalHistoryInPlace(item: ConversationHistoryItem) {
+        setHistoryItems((currentItems) => updateHistoryItemInPlace(currentItems, item));
+    }
+
     /**
      * 轮次统一收尾：把快照写入当前 turn、同步历史列表、更新状态条。
      * 正常完成 / 手动中止 / 请求失败三条路径共用，只差在传入的快照内容。
@@ -206,39 +237,15 @@ export function useChatStream() {
         return draftItem;
     }
 
-    async function finalizeFromServer(draftItem: ConversationHistoryItem) {
-        try {
-            const detail = await fetchConversationDetail(draftItem.id);
-
-            setTurns(detail.turns);
-            setActiveHistoryId(detail.id);
-            upsertLocalHistory({
-                id: detail.id,
-                title: detail.title,
-                message: draftItem.message,
-                answer: draftItem.answer,
-                steps: draftItem.steps,
-                citations: draftItem.citations,
-                error: draftItem.error,
-                createdAt: detail.createdAt,
-                updatedAt: detail.updatedAt,
-                isPending: false,
-            });
-        } catch {
-            // 拿不到服务端详情时保留本地流式结果即可
-        }
-    }
-
     async function restoreHistory(item: ConversationHistoryItem) {
         try {
             const detail = await fetchConversationDetail(item.id);
 
-            setTurns(detail.turns);
-            setActiveHistoryId(detail.id);
-            upsertLocalHistory({
-                ...item,
-                isPending: false,
-                updatedAt: detail.updatedAt,
+            // 选中会话不产生内容改动，仅原位更新（不置顶）；视图交换走交叉过渡
+            swapSessionView(() => {
+                setTurns(detail.turns);
+                setActiveHistoryId(detail.id);
+                updateLocalHistoryInPlace({ ...item, isPending: false });
             });
             setStatus(item.error ? "该历史会话包含错误结果" : "正在查看历史会话");
         } catch {
@@ -300,6 +307,9 @@ export function useChatStream() {
 
         const stepsRef = { current: [] as Step[] };
         const answerBuffer = createStreamBuffer((answer) => patchTurn(turnId, { answer }));
+        const startedAt = performance.now();
+        let firstTokenAt: number | null = null;
+        let measuredLatency: ChatTurn["latency"] = null;
 
         let streamError: string | null = null;
         let finalResult: ChatResponse | null = null;
@@ -314,6 +324,9 @@ export function useChatStream() {
                             setStatus(event.message);
                             break;
                         case "answer_delta":
+                            if (firstTokenAt === null && event.delta) {
+                                firstTokenAt = performance.now();
+                            }
                             answerBuffer.schedule(event.delta || "");
                             break;
                         case "answer_reset":
@@ -335,6 +348,10 @@ export function useChatStream() {
                                 answerBuffer.replace(event.result.answer);
                             }
 
+                            measuredLatency = {
+                                ttft_ms: firstTokenAt !== null ? Math.round(firstTokenAt - startedAt) : undefined,
+                                total_ms: Math.round(performance.now() - startedAt),
+                            };
                             stepsRef.current = event.result.steps?.length ? event.result.steps : stepsRef.current;
                             patchTurn(turnId, {
                                 answer: answerBuffer.current,
@@ -342,6 +359,7 @@ export function useChatStream() {
                                 citations: event.result.citations || [],
                                 error: event.result.error,
                                 token_usage: event.result.token_usage ?? null,
+                                latency: measuredLatency,
                                 isStreaming: false,
                             });
                             setStatus(event.result.error || "已完成");
@@ -363,17 +381,8 @@ export function useChatStream() {
                 };
 
             settleTurn(turnId, draftItem, snapshot);
-
-            // final 事件在服务端落库之后才发出，此时回读可拿到规范的 turn 记录
-            if (!snapshot.error) {
-                await finalizeFromServer({
-                    ...draftItem,
-                    answer: snapshot.answer,
-                    steps: snapshot.steps,
-                    citations: snapshot.citations,
-                    error: null,
-                });
-            }
+            // 不再回读服务端详情：final 事件已带全量 answer/steps/citations，
+            // 服务端会话 id 也与本地 draft id 一致（requestChatStream 传入）
         } catch (caughtError) {
             answerBuffer.flush();
 

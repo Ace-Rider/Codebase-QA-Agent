@@ -6,6 +6,7 @@ import {
     createSessionTurn,
     deleteConversation,
     getConversationDetail,
+    getTurnSteps,
     listConversations,
     renameConversation,
     saveSessionTurn,
@@ -104,6 +105,23 @@ app.get("/api/conversations/:id", async (req, res, next) => {
         }
 
         res.json(conversation);
+    } catch (error) {
+        next(error);
+    }
+});
+
+// 单轮全量执行轨迹：详情接口只回骨架（steps 空数组 + stepsCount），
+// 前端轨迹 Tab 首次展开时按需拉取
+app.get("/api/turns/:turnId/steps", async (req, res, next) => {
+    try {
+        const steps = await getTurnSteps(String(req.params.turnId));
+
+        if (!steps) {
+            res.status(404).json({ error: "turn not found" });
+            return;
+        }
+
+        res.json(steps);
     } catch (error) {
         next(error);
     }

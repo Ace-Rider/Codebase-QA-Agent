@@ -21,7 +21,9 @@ export type TurnHistoryItem = {
     id: string;
     question: string;
     answer: string;
+    /** 详情接口只返回骨架：steps 恒为空数组，真实步数看 stepsCount，全量按需拉取 */
     steps: ChatResponse["steps"];
+    stepsCount: number;
     citations: ChatResponse["citations"];
     error: string | null;
     token_usage: ChatResponse["token_usage"];
@@ -90,12 +92,25 @@ function toTurnHistoryItem(turn: Turn): TurnHistoryItem {
         id: turn.id,
         question: turn.question,
         answer: turn.answer,
-        steps: parseJson(turn.stepsJson, []),
+        // stepsJson 是详情响应里唯一的体积大头（含完整工具结果原文），
+        // 详情只回步数，全量轨迹由 /turns/:turnId/steps 按需拉取
+        steps: [],
+        stepsCount: parseJson(turn.stepsJson, []).length,
         citations: parseJson(turn.citationsJson, []),
         error: turn.error,
         token_usage: turn.tokenUsageJson ? parseJson(turn.tokenUsageJson, null) : null,
         createdAt: turn.createdAt.toISOString(),
     };
+}
+
+/** 单轮全量执行轨迹：轨迹 Tab 首次展开时按需拉取 */
+export async function getTurnSteps(turnId: string): Promise<ChatResponse["steps"] | null> {
+    const turn = await prisma.turn.findUnique({
+        where: { id: turnId },
+        select: { stepsJson: true },
+    });
+
+    return turn ? parseJson(turn.stepsJson, []) : null;
 }
 
 function toMessageData(conversationId: string, message: ChatMessage, sortOrder: number) {

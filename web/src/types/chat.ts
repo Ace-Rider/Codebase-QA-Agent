@@ -37,6 +37,13 @@ export type ChatResponse = {
     token_usage?: TokenUsageSummary | null;
 };
 
+export type TurnLatencySummary = {
+    /** 首字延迟（从发出请求到收到首个 answer_delta 的毫秒数） */
+    ttft_ms?: number;
+    /** 本轮总耗时（毫秒） */
+    total_ms?: number;
+};
+
 /** 对话中的一次问答轮次（用户提问 + Agent 回答） */
 export type ChatTurn = {
     id: string;
@@ -46,8 +53,11 @@ export type ChatTurn = {
     citations: Citation[];
     error: string | null;
     token_usage?: TokenUsageSummary | null;
+    latency?: TurnLatencySummary | null;
     createdAt?: string;
     isStreaming?: boolean;
+    /** 骨架轮次（历史会话回放）：steps 未加载（空数组）时的真实步数，轨迹 Tab 展开时按需拉取 */
+    stepsCount?: number;
 };
 
 export type ConversationHistoryItem = {

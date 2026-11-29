@@ -1,4 +1,4 @@
-import type { ConversationDetail, ConversationHistoryItem, FilePreview, StreamEvent } from "../types/chat";
+import type { ConversationDetail, ConversationHistoryItem, FilePreview, Step, StreamEvent } from "../types/chat";
 
 async function readErrorMessage(response: Response) {
     let errorMessage = `request failed: ${response.status}`;
@@ -33,6 +33,11 @@ export function fetchWorkspaceInfo() {
 
 export function fetchConversationDetail(sessionId: string) {
     return requestJson<ConversationDetail>(`/api/conversations/${encodeURIComponent(sessionId)}`);
+}
+
+/** 单轮全量执行轨迹：轨迹 Tab 首次展开时按需拉取 */
+export function fetchTurnSteps(turnId: string) {
+    return requestJson<Step[]>(`/api/turns/${encodeURIComponent(turnId)}/steps`);
 }
 
 export function deleteConversationRequest(sessionId: string) {
