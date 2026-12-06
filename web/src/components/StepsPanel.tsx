@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { motion } from "framer-motion";
 import type { Step } from "../types/chat";
 
-type StepsPanelProps = {
+type TraceViewProps = {
     steps: Step[];
     isStreaming: boolean;
-    selectedEvidencePath: string | null;
+    /** 被选中依据关联的步骤下标（-1 表示无） */
+    relatedStepIndex: number;
+    /** 步骤锚点 ref 集合，由外层持有以便滚动定位 */
+    stepRefs: { current: Array<HTMLDivElement | null> };
 };
 
 type StepCardProps = {
@@ -77,7 +81,7 @@ function extractStepPaths(step: Step) {
     return [...paths];
 }
 
-function findFirstRelatedStepIndex(steps: Step[], selectedEvidencePath: string | null) {
+export function findFirstRelatedStepIndex(steps: Step[], selectedEvidencePath: string | null) {
     if (!selectedEvidencePath) {
         return -1;
     }
@@ -125,6 +129,25 @@ function formatStepSummary(step: Step) {
     }
 }
 
+/** 落墨点：步骤进行中是一圈脉冲的空心环，落定后收拢成一颗实心墨点（错误则洇红） */
+function InkDot({ status, live }: { status: string; live: boolean }) {
+    if (live) {
+        return <span className="trace-ink trace-ink-live" aria-hidden="true" />;
+    }
+
+    const isError = status === "error";
+
+    return (
+        <motion.span
+            className={isError ? "trace-ink trace-ink-error" : "trace-ink trace-ink-done"}
+            aria-hidden="true"
+            initial={{ scale: 0.3, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ type: "spring", stiffness: 520, damping: 24 }}
+        />
+    );
+}
+
 function StepCard({ step, displayIndex, isLatest, animate, highlighted }: StepCardProps) {
     const [detailsOpen, setDetailsOpen] = useState(false);
     const [fullOpen, setFullOpen] = useState(false);
@@ -150,6 +173,7 @@ function StepCard({ step, displayIndex, isLatest, animate, highlighted }: StepCa
                 .join(" ")}
         >
             <div className="trace-left">
+                <InkDot status={step.status} live={isLatest} />
                 <div className="trace-step">Step {String(displayIndex + 1).padStart(2, "0")}</div>
                 <div className="chip chip-strong">{step.tool_label || step.tool_name}</div>
             </div>
@@ -214,23 +238,11 @@ function StepCard({ step, displayIndex, isLatest, animate, highlighted }: StepCa
     );
 }
 
-export function StepsPanel({ steps, isStreaming, selectedEvidencePath }: StepsPanelProps) {
+/** 执行轨迹视图：按轮次分组的步骤列表（纯展示，折叠与滚动定位由 ProcessEvidenceCard 负责） */
+export function TraceView({ steps, isStreaming, relatedStepIndex, stepRefs }: TraceViewProps) {
     const previousCountRef = useRef(0);
     const [animatedIndex, setAnimatedIndex] = useState<number | null>(null);
-    const [expanded, setExpanded] = useState(() => isStreaming);
-    const stepRefs = useRef<Array<HTMLDivElement | null>>([]);
-    const lastScrolledPathRef = useRef<string | null>(null);
-    const relatedStepIndex = useMemo(
-        () => findFirstRelatedStepIndex(steps, selectedEvidencePath),
-        [steps, selectedEvidencePath],
-    );
     const stepGroups = useMemo(() => groupStepsByIteration(steps), [steps]);
-
-    useEffect(() => {
-        if (isStreaming) {
-            setExpanded(true);
-        }
-    }, [isStreaming]);
 
     useEffect(() => {
         if (steps.length === 0) {
@@ -255,104 +267,57 @@ export function StepsPanel({ steps, isStreaming, selectedEvidencePath }: StepsPa
         previousCountRef.current = steps.length;
     }, [steps]);
 
-    useEffect(() => {
-        if (!selectedEvidencePath) {
-            lastScrolledPathRef.current = null;
-            return;
-        }
-
-        if (lastScrolledPathRef.current === selectedEvidencePath) {
-            return;
-        }
-
-        if (relatedStepIndex === -1) {
-            return;
-        }
-
-        setExpanded(true);
-
-        const timeout = window.setTimeout(() => {
-            stepRefs.current[relatedStepIndex]?.scrollIntoView({
-                behavior: "smooth",
-                block: "center",
-            });
-        }, 80);
-
-        lastScrolledPathRef.current = selectedEvidencePath;
-
-        return () => {
-            window.clearTimeout(timeout);
-        };
-    }, [relatedStepIndex, selectedEvidencePath]);
-
-    if (steps.length === 0 && !isStreaming) {
-        return null;
+    if (steps.length === 0) {
+        return <div className="empty-state">{isStreaming ? "正在等待工具调用..." : "还没有工具执行记录。"}</div>;
     }
 
     return (
-        <section className={["turn-section", expanded ? "turn-section-open" : ""].filter(Boolean).join(" ")}>
-            <button className="turn-section-head" type="button" onClick={() => setExpanded((value) => !value)}>
-                <span className="turn-section-title">执行轨迹</span>
-                <span className="turn-section-meta">{steps.length} 步</span>
-                {isStreaming ? <span className="turn-section-live">执行中</span> : null}
-                <span className="turn-section-toggle">{expanded ? "收起" : "展开"}</span>
-            </button>
+        <div className="trace-groups">
+            {stepGroups.map((group) => {
+                const isActiveGroup =
+                    relatedStepIndex !== -1 &&
+                    group.items.some((item) => item.originalIndex === relatedStepIndex);
+                const isLatestGroup =
+                    isStreaming && group.items.some((item) => item.originalIndex === steps.length - 1);
 
-            {expanded ? (
-                <div className="turn-section-body">
-                    {steps.length === 0 ? (
-                        <div className="empty-state">{isStreaming ? "正在等待工具调用..." : "还没有工具执行记录。"}</div>
-                    ) : (
-                        <div className="trace-groups">
-                            {stepGroups.map((group) => {
-                                const isActiveGroup =
-                                    relatedStepIndex !== -1 &&
-                                    group.items.some((item) => item.originalIndex === relatedStepIndex);
-                                const isLatestGroup =
-                                    isStreaming && group.items.some((item) => item.originalIndex === steps.length - 1);
-
-                                return (
-                                    <section
-                                        key={`iteration-${group.iteration}`}
-                                        className={["trace-group", isActiveGroup ? "trace-group-active" : ""]
-                                            .filter(Boolean)
-                                            .join(" ")}
-                                    >
-                                        <div className="trace-group-head">
-                                            <div className="trace-group-title">
-                                                <span className="trace-group-badge">第 {group.iteration} 轮</span>
-                                                <span className="trace-group-note">{group.items.length} 个步骤</span>
-                                                {isActiveGroup ? <span className="trace-group-linked">已定位</span> : null}
-                                            </div>
-                                            {isLatestGroup ? <span className="trace-group-live">本轮进行中</span> : null}
-                                        </div>
-
-                                        <div className="trace-list">
-                                            {group.items.map(({ step, originalIndex }) => (
-                                                <div
-                                                    key={`${step.iteration}-${step.tool_name}-${step.duration_ms}-${originalIndex}`}
-                                                    className="trace-anchor"
-                                                    ref={(node) => {
-                                                        stepRefs.current[originalIndex] = node;
-                                                    }}
-                                                >
-                                                    <StepCard
-                                                        step={step}
-                                                        displayIndex={originalIndex}
-                                                        isLatest={isStreaming && originalIndex === steps.length - 1}
-                                                        animate={animatedIndex === originalIndex}
-                                                        highlighted={originalIndex === relatedStepIndex}
-                                                    />
-                                                </div>
-                                            ))}
-                                        </div>
-                                    </section>
-                                );
-                            })}
+                return (
+                    <section
+                        key={`iteration-${group.iteration}`}
+                        className={["trace-group", isActiveGroup ? "trace-group-active" : ""]
+                            .filter(Boolean)
+                            .join(" ")}
+                    >
+                        <div className="trace-group-head">
+                            <div className="trace-group-title">
+                                <span className="trace-group-badge">第 {group.iteration} 轮</span>
+                                <span className="trace-group-note">{group.items.length} 个步骤</span>
+                                {isActiveGroup ? <span className="trace-group-linked">已定位</span> : null}
+                            </div>
+                            {isLatestGroup ? <span className="trace-group-live">本轮进行中</span> : null}
                         </div>
-                    )}
-                </div>
-            ) : null}
-        </section>
+
+                        <div className="trace-list">
+                            {group.items.map(({ step, originalIndex }) => (
+                                <div
+                                    key={`${step.iteration}-${step.tool_name}-${step.duration_ms}-${originalIndex}`}
+                                    className="trace-anchor"
+                                    ref={(node) => {
+                                        stepRefs.current[originalIndex] = node;
+                                    }}
+                                >
+                                    <StepCard
+                                        step={step}
+                                        displayIndex={originalIndex}
+                                        isLatest={isStreaming && originalIndex === steps.length - 1}
+                                        animate={animatedIndex === originalIndex}
+                                        highlighted={originalIndex === relatedStepIndex}
+                                    />
+                                </div>
+                            ))}
+                        </div>
+                    </section>
+                );
+            })}
+        </div>
     );
 }

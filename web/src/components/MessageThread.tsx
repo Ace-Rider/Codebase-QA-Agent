@@ -1,7 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import type { ChatTurn, Step } from "../types/chat";
-import { CitationsPanel } from "./CitationsPanel";
-import { StepsPanel } from "./StepsPanel";
+import { ProcessEvidenceCard } from "./ProcessEvidenceCard";
 
 // Markdown 渲染链（react-markdown + highlight.js）体积大，按需加载
 const MarkdownAnswer = lazy(() =>
@@ -37,12 +36,29 @@ function formatTurnTime(iso?: string): string | null {
     return sameDay ? hhmm : `${date.getMonth() + 1}月${date.getDate()}日 ${hhmm}`;
 }
 
+function formatDurationMs(ms: number) {
+    return ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(1)}s`;
+}
+
 function UsageBadge({ usage }: { usage: { prompt_tokens: number; completion_tokens: number } }) {
     return (
         <span className="assistant-usage">
             上下文 {formatTokenCount(usage.prompt_tokens)} · 生成 {formatTokenCount(usage.completion_tokens)} tokens
         </span>
     );
+}
+
+function LatencyBadge({ latency }: { latency: { ttft_ms?: number; total_ms?: number } }) {
+    const parts: string[] = [];
+    if (latency.ttft_ms !== undefined) {
+        parts.push(`首字 ${formatDurationMs(latency.ttft_ms)}`);
+    }
+    if (latency.total_ms !== undefined) {
+        parts.push(`共 ${formatDurationMs(latency.total_ms)}`);
+    }
+    if (parts.length === 0) return null;
+
+    return <span className="assistant-usage">{parts.join(" · ")}</span>;
 }
 
 function TypingIndicator() {
@@ -81,11 +97,9 @@ function TurnBlock({
     onSelectEvidence: (filePath: string) => void;
     onRetryTurn: (question: string) => void;
 }) {
-    // 被点击的脚注编号：滚动到对应出处条目并短暂高亮
+    // 被点击的脚注编号：ProcessEvidenceCard 会展开并切到依据 Tab 定位条目，此处只负责计时
     const [flashFootnote, setFlashFootnote] = useState<number | null>(null);
     const flashTimerRef = useRef<number | null>(null);
-    // 依据出处默认收起；正文脚注点击时强制展开（收起状态下锚点不在 DOM 里，无法跳转）
-    const [citationsOpen, setCitationsOpen] = useState(false);
 
     useEffect(() => {
         return () => {
@@ -96,8 +110,6 @@ function TurnBlock({
     }, []);
 
     function handleCitationRef(index: number) {
-        // 展开与高亮在同一次提交里生效，滚动定位交给下面的 effect
-        setCitationsOpen(true);
         setFlashFootnote(index);
 
         if (flashTimerRef.current !== null) {
@@ -110,22 +122,50 @@ function TurnBlock({
         }, FOOTNOTE_FLASH_MS);
     }
 
-    // 滚动定位放在 effect 里：等「展开 + 高亮」同帧渲染完成后，DOM 中才有目标条目
-    useEffect(() => {
-        if (flashFootnote === null) {
-            return;
-        }
-
-        document.getElementById(`${turn.id}-fn-${flashFootnote}`)?.scrollIntoView({
-            behavior: "smooth",
-            block: "center",
-        });
-    }, [flashFootnote, citationsOpen, turn.id]);
-
     const timeText = formatTurnTime(turn.createdAt);
 
+    // 墨迹光标：本会话流式过的回答才带收笔动画（历史会话直接是成品，无笔迹）
+    const wasStreamingRef = useRef(false);
+    if (turn.isStreaming) {
+        wasStreamingRef.current = true;
+    }
+
+    const caretClass = turn.isStreaming
+        ? "answer-caret-streaming"
+        : wasStreamingRef.current
+          ? "answer-caret-finished"
+          : "";
+
+    // 回答视图的内容：由 ProcessEvidenceCard 按当前视图决定是否展示
+    const answerContent = turn.answer ? (
+        <div className={caretClass}>
+            <Suspense fallback={<div className="empty-state">排版载入中...</div>}>
+                <MarkdownAnswer content={turn.answer} onCitationRef={handleCitationRef} />
+            </Suspense>
+        </div>
+    ) : turn.isStreaming ? (
+        turn.steps.length > 0 ? (
+            <ToolPhaseStatus steps={turn.steps} />
+        ) : (
+            <TypingIndicator />
+        )
+    ) : turn.error ? (
+        <div className="turn-error-box">
+            <p className="empty-state">{turn.error}</p>
+            <button
+                type="button"
+                className="retry-btn"
+                onClick={() => onRetryTurn(turn.question)}
+            >
+                重试这一轮
+            </button>
+        </div>
+    ) : (
+        <div className="empty-state">这一轮没有生成回答。</div>
+    );
+
     return (
-        <article className="turn">
+        <article className="turn" id={`turn-${turn.id}`} data-turn-id={turn.id}>
             <div className="turn-row-user">
                 <div className="bubble-user">{turn.question}</div>
             </div>
@@ -142,54 +182,25 @@ function TurnBlock({
                         <span className="assistant-status assistant-status-error">{turn.error}</span>
                     ) : (
                         <span className="assistant-status">
-                            已读完 · {turn.steps.length} 次工具调用 · {turn.citations.length} 处出处
+                            已读完 · {turn.stepsCount ?? turn.steps.length} 次工具调用 · {turn.citations.length} 处出处
                         </span>
                     )}
                     {turn.token_usage && !turn.isStreaming ? <UsageBadge usage={turn.token_usage} /> : null}
+                    {turn.latency && !turn.isStreaming ? <LatencyBadge latency={turn.latency} /> : null}
                     {timeText ? <span className="turn-time">{timeText}</span> : null}
                 </div>
 
-                <div className="assistant-content">
-                    {turn.answer ? (
-                        <Suspense fallback={<div className="empty-state">排版载入中...</div>}>
-                            <MarkdownAnswer content={turn.answer} onCitationRef={handleCitationRef} />
-                        </Suspense>
-                    ) : turn.isStreaming ? (
-                        turn.steps.length > 0 ? (
-                            <ToolPhaseStatus steps={turn.steps} />
-                        ) : (
-                            <TypingIndicator />
-                        )
-                    ) : turn.error ? (
-                        <div className="turn-error-box">
-                            <p className="empty-state">{turn.error}</p>
-                            <button
-                                type="button"
-                                className="retry-btn"
-                                onClick={() => onRetryTurn(turn.question)}
-                            >
-                                重试这一轮
-                            </button>
-                        </div>
-                    ) : (
-                        <div className="empty-state">这一轮没有生成回答。</div>
-                    )}
-                </div>
-
-                <StepsPanel
+                <ProcessEvidenceCard
                     steps={turn.steps}
-                    isStreaming={Boolean(turn.isStreaming)}
-                    selectedEvidencePath={selectedEvidencePath}
-                />
-
-                <CitationsPanel
                     citations={turn.citations}
-                    expanded={citationsOpen}
-                    onToggle={() => setCitationsOpen((value) => !value)}
-                    selectedFilePath={selectedEvidencePath}
-                    onSelectFilePath={onSelectEvidence}
+                    isStreaming={Boolean(turn.isStreaming)}
+                    answer={turn.answer}
+                    selectedEvidencePath={selectedEvidencePath}
+                    onSelectEvidence={onSelectEvidence}
                     footnoteBaseId={turn.id}
                     flashFootnote={flashFootnote}
+                    answerContent={answerContent}
+                    stepsCount={turn.stepsCount}
                 />
             </div>
         </article>
